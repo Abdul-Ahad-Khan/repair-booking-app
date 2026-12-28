@@ -1,0 +1,39 @@
+# Starts the whole demo: docker compose up --build
+services:
+  app:
+    build: .
+    ports: ["8080:8080"]
+    environment:
+      ConnectionStrings__Database: Host=db;Database=repair_booking;Username=postgres;Password=local-demo-only
+      ConnectionStrings__Redis: redis:6379
+      DemoData: "true"
+      # A demo makes its own sign-in key at start. A real site must set one:
+      # Jwt__Key: ${JWT_KEY}
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck: # ready once it accepts connections
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 1s
+      retries: 60
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: repair_booking
+      POSTGRES_PASSWORD: local-demo-only
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: pg_isready -U postgres -d repair_booking
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: redis-cli ping
+      interval: 2s
+      retries: 30
+
+volumes:
+  db:
